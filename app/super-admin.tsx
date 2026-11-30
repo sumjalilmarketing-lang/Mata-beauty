@@ -21,6 +21,7 @@ import { ModerationInbox } from "./moderation-inbox";
 import { DepartmentTeamConsole } from "./department-team-console";
 import { InternalTeam } from "./internal-team";
 import { CommentModeration } from "./comment-moderation";
+import { AIDirectionModule } from "./ai-direction";
 import { isPlatformSettingKey, parsePlatformSetting, validatePlatformSetting, type PlatformSettingKey, type PlatformSettingValue, type PlatformSettingsMap } from "@/lib/domain/admin-platform-settings";
 
 type AdminContext = {
@@ -204,6 +205,7 @@ const navigation = [
   { key: "administrators", label: "Équipe & accès", icon: "♜", permission: "roles.manage" },
   { key: "roles", label: "Rôles et permissions", icon: "⌘", permission: "roles.manage" },
   { key: "statistics", label: "Statistiques", icon: "↗", permission: "users.read" },
+  { key: "ai-direction", label: "Direction IA", icon: "✧", permission: "roles.manage" },
   { key: "audit", label: "Journaux d’audit", icon: "≣", permission: "audit.read" },
   { key: "security", label: "Sécurité", icon: "⌾", permission: "roles.manage" },
   { key: "settings", label: "Paramètres", icon: "⚙", permission: "settings.read" },
@@ -213,7 +215,7 @@ const navigation = [
 type ModuleKey = typeof navigation[number]["key"];
 
 const adminNavigationGroups: ReadonlyArray<{ key: string; label: string; icon: string; moduleKeys: readonly ModuleKey[] }> = [
-  { key: "pilotage", label: "Pilotage", icon: "◉", moduleKeys: ["overview", "launch", "cohort", "statistics"] },
+  { key: "pilotage", label: "Pilotage", icon: "◉", moduleKeys: ["overview", "launch", "cohort", "statistics", "ai-direction"] },
   { key: "users-access", label: "Utilisateurs & accès", icon: "♙", moduleKeys: ["users", "providers", "salons", "verification", "teams", "administrators", "roles"] },
   { key: "activity-services", label: "Activité & prestations", icon: "▣", moduleKeys: ["categories", "services", "bookings", "calendar"] },
   { key: "finance", label: "Finances", icon: "¤", moduleKeys: ["payments", "commissions", "payouts"] },
@@ -243,6 +245,7 @@ const adminRoleLabels: Record<string, string> = {
 };
 
 function canAccessModule(context: AdminContext, key: ModuleKey, permission: string) {
+  if (key === "ai-direction") return context.is_super_admin;
   if (context.is_super_admin) return true;
   if (["launch", "cohort", "platform-health"].includes(key)) return false;
   if ((key === "overview" || key === "statistics") && !context.roles.includes("admin")) return false;
@@ -630,6 +633,7 @@ function AdminModule({
   setModule: (module: ModuleKey) => void;
   notify: (message: string) => void;
 }) {
+  if (module === "ai-direction") return context.is_super_admin ? <AIDirectionModule /> : <EmptyState title="Accès réservé" description="La Direction IA est réservée au Super administrateur." />;
   if (module === "overview" || module === "statistics") return <Overview context={context} setModule={setModule} />;
   if (module === "launch" || module === "cohort" || module === "platform-health") return <LaunchAdmin mode={module} />;
   if (module === "reports") return <ModerationInbox />;
