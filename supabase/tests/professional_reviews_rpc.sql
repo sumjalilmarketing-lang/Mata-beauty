@@ -1,8 +1,8 @@
 -- Run only against an isolated local Supabase/PostgreSQL test database after
--- applying 20261130160000_expose_released_professional_reviews.sql.
+-- after applying both versioned professional review migrations in order.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(7);
 
 select ok(has_function_privilege('anon', 'public.get_professional_reviews(uuid)', 'execute'),
   'anonymous clients can read the intentionally public review feed');
@@ -16,6 +16,9 @@ select ok(not (pg_get_function_result('public.get_professional_reviews(uuid)'::r
 select ok(exists(select 1 from pg_indexes where schemaname='public'
   and indexname='booking_reviews_public_provider_created_idx'),
   'released provider feedback has a provider lookup index');
+select ok(pg_get_function_result('public.get_professional_reviews(uuid)'::regprocedure)
+  ~* '(public_review_count bigint, average_rating numeric)',
+  'the review feed reports the total public count and average rating');
 select ok((select pg_get_functiondef('public.get_professional_reviews(uuid)'::regprocedure)
   like '%release_at <= pg_catalog.now()%'
   and pg_get_functiondef('public.get_professional_reviews(uuid)'::regprocedure)

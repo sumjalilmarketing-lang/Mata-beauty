@@ -106,7 +106,7 @@ type FeedRow = {
   media_items: Array<{ media_type: string; bucket_id: string; storage_path: string; thumbnail_path: string | null }> | null;
 };
 type ServiceRow = { id: string; title: string; description: string | null; duration_minutes: number; price_amount: number; currency: string | null };
-type ReviewRow = { id: string; rating: number; comment: string | null; provider_reply: string | null; created_at: string };
+type ReviewRow = { id: string; rating: number; comment: string | null; provider_reply: string | null; created_at: string; public_review_count: number | string; average_rating: number | string };
 
 function safeHttpUrl(value: string | null | undefined) {
   if (!value) return null;
@@ -226,7 +226,13 @@ async function serviceRows(providerId: string, businessId?: string) {
 async function reviewsFor(providerId: string) {
   const { data, error } = await publicProfileClient(false).rpc("get_professional_reviews", { target_provider_id: providerId });
   if (error) throw error;
-  return ((data ?? []) as ReviewRow[]).slice(0, 12).map(row => ({ id: row.id, rating: row.rating, comment: row.comment, providerReply: row.provider_reply, createdAt: row.created_at }));
+  const rows = (data ?? []) as ReviewRow[];
+  const first = rows[0];
+  return {
+    reviews: rows.slice(0, 12).map(row => ({ id: row.id, rating: row.rating, comment: row.comment, providerReply: row.provider_reply, createdAt: row.created_at })),
+    rating: first ? Number(first.average_rating) : null,
+    reviewCount: first ? Number(first.public_review_count) : 0,
+  };
 }
 
 async function loadProfessional(lookup: string, viewerId: string | null): Promise<PublicSocialProfileData | null> {
@@ -256,10 +262,10 @@ async function loadProfessional(lookup: string, viewerId: string | null): Promis
     latitude: provider.latitude, longitude: provider.longitude,
     avatarUrl: safeHttpUrl(provider.logo_url) ?? safeHttpUrl(identity.data?.avatar_url), coverUrl: safeHttpUrl(provider.cover_url),
     verified: Boolean(provider.verified_at), specialties,
-    rating: Number(provider.average_rating) || 0, reviewCount: Number(provider.review_count) || 0,
+    rating: reviews.reviewCount ? reviews.rating : Number(provider.average_rating) || 0, reviewCount: reviews.reviewCount || Number(provider.review_count) || 0,
     followersCount: counts.followers, followingCount: counts.following, videoCount,
     favoritesCount: null,
-    posts, favorites: [], likedPosts: [], following: [], services, reviews,
+    posts, favorites: [], likedPosts: [], following: [], services, reviews: reviews.reviews,
     salon: salon ? { slug: salon.slug, name: salon.name, city: salon.city } : null,
     isOwner: viewerId === provider.profile_id, canShowFollows: true, canShowCollections: false,
   };
@@ -288,10 +294,10 @@ async function loadSalon(lookup: string, viewerId: string | null): Promise<Publi
     bio: business.description, city: business.city, area: business.area, address: business.address,
     latitude: business.latitude, longitude: business.longitude,
     avatarUrl: safeHttpUrl(business.logo_url), coverUrl: safeHttpUrl(business.cover_url), verified: Boolean(provider.verified_at), specialties,
-    rating: Number(provider.average_rating) || 0, reviewCount: Number(provider.review_count) || 0,
+    rating: reviews.reviewCount ? reviews.rating : Number(provider.average_rating) || 0, reviewCount: reviews.reviewCount || Number(provider.review_count) || 0,
     followersCount: counts.followers, followingCount: counts.following, videoCount,
     favoritesCount: null,
-    posts, favorites: [], likedPosts: [], following: [], services, reviews,
+    posts, favorites: [], likedPosts: [], following: [], services, reviews: reviews.reviews,
     salon: { slug: business.slug, name: business.name, city: business.city },
     isOwner: viewerId === provider.profile_id, canShowFollows: true, canShowCollections: false,
   };
