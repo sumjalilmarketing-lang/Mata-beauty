@@ -224,10 +224,9 @@ async function serviceRows(providerId: string, businessId?: string) {
 }
 
 async function reviewsFor(providerId: string) {
-  const { data } = await publicProfileClient().from("reviews")
-    .select("id,rating,comment,provider_reply,created_at").eq("provider_id", providerId)
-    .eq("is_visible", true).order("created_at", { ascending: false }).limit(12);
-  return ((data ?? []) as ReviewRow[]).map(row => ({ id: row.id, rating: row.rating, comment: row.comment, providerReply: row.provider_reply, createdAt: row.created_at }));
+  const { data, error } = await publicProfileClient(false).rpc("get_professional_reviews", { target_provider_id: providerId });
+  if (error) throw error;
+  return ((data ?? []) as ReviewRow[]).slice(0, 12).map(row => ({ id: row.id, rating: row.rating, comment: row.comment, providerReply: row.provider_reply, createdAt: row.created_at }));
 }
 
 async function loadProfessional(lookup: string, viewerId: string | null): Promise<PublicSocialProfileData | null> {

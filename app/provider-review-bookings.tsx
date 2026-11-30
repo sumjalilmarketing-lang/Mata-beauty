@@ -51,16 +51,16 @@ function ReviewBookingCard({ row }: { row: ReviewBooking }) {
 }
 
 function LegacyProviderReviews({ providerId }: { providerId: string }) {
-  const [rows, setRows] = useState<{ id: string; rating: number; comment: string | null; provider_reply: string | null }[]>([]);
+  const [rows, setRows] = useState<{ id: string; rating: number; comment: string | null; provider_reply: string | null; created_at: string; collaborator_name: string | null }[]>([]);
   const [error, setError] = useState(false);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
     const api = getSupabaseBrowserClient();
-    if (api) void api.from("reviews").select("id,rating,comment,provider_reply").eq("provider_id", providerId).eq("is_visible", true).order("created_at", { ascending: false }).limit(50).abortSignal(AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])).then(result => {
-      if (active) { setRows(result.data ?? []); setError(Boolean(result.error)); }
+    if (api) void api.rpc("get_professional_reviews", { target_provider_id: providerId }).abortSignal(AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])).then(result => {
+      if (active) { setRows(((result.data ?? []) as typeof rows).slice(0, 50)); setError(Boolean(result.error)); }
     });
     return () => { active = false; controller.abort(); };
   }, [providerId]);
-  return <details><summary>Historique des avis précédents</summary>{error ? <p role="alert">L’historique n’a pas pu être chargé.</p> : rows.length ? rows.map(row => <p key={row.id}>{row.rating} / 5 · {row.comment || "Sans commentaire"}{row.provider_reply ? ` · Réponse : ${row.provider_reply}` : ""}</p>) : <p>Aucun avis précédent à afficher.</p>}</details>;
+  return <section aria-labelledby="received-reviews-heading"><h3 id="received-reviews-heading">Avis reçus des clients</h3>{error ? <p role="alert">Les avis reçus n’ont pas pu être chargés.</p> : rows.length ? rows.map(row => <p key={row.id}>{row.rating} / 5 · {row.comment || "Sans commentaire"}{row.collaborator_name ? ` · Prestation réalisée par ${row.collaborator_name}` : ""}{row.provider_reply ? ` · Réponse : ${row.provider_reply}` : ""}<small> · {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(row.created_at))}</small></p>) : <p>Aucun avis client publié pour le moment.</p>}</section>;
 }
